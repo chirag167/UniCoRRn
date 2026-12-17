@@ -93,8 +93,53 @@ def strip_photon_products(products):
     (pynucastro's Nucleus class has no special case for "gamma"/"g" --
     unlike webnucleo, which does). c12(p,g)n13 is chapter 4 with tokens
     [c12, p, n13], not chapter 5 with an explicit gamma product.
+
+    The match ignores case, so "Gamma" or "G" are dropped too.
     """
-    return [p for p in products if p not in PHOTON_TOKENS]
+    return [p for p in products if p.strip().lower() not in PHOTON_TOKENS]
+
+
+# Input names (after lowercasing) that REACLIB spells differently. REACLIB
+# uses n, p, d, t for the lightest particles and element + mass number
+# (he3, he4, c12, ...) for everything else.
+REACLIB_NAME_ALIASES = {
+    "a": "he4",
+    "alpha": "he4",
+    "he4": "he4",
+    "h1": "p",
+    "p": "p",
+    "n1": "n",
+    "n": "n",
+    "h2": "d",
+    "d": "d",
+    "h3": "t",
+    "t": "t",
+}
+
+
+def to_reaclib_name(name):
+    """Translate a reactant/product name into REACLIB's spelling.
+
+    Case is ignored. Shorthand in REACLIB_NAME_ALIASES is translated; any
+    other name must be a known element symbol followed by a mass number
+    (e.g. c12, ne20) and is written in lowercase.
+
+    Raises:
+        ValueError: if the name is neither an alias nor element + mass
+        number (e.g. '12c', 'C-12', 'xx12').
+    """
+    key = name.strip().lower()
+    if key in REACLIB_NAME_ALIASES:
+        return REACLIB_NAME_ALIASES[key]
+
+    match = _NUCLIDE_RE.match(key)
+    if not match or match.group(1) not in _Z_BY_SYMBOL:
+        raise ValueError(
+            f"cannot translate nuclide name {name!r} to a REACLIB name "
+            "(expected shorthand such as p, n, d, t, a/alpha, or element + "
+            "mass number such as c12)"
+        )
+    return key
 
 
 CHAPTER_BY_COUNTS = {
@@ -114,11 +159,43 @@ def reaclib_chapter(reactants, products):
     return CHAPTER_BY_COUNTS[key]
 
 
+def _mechanism_float_indices(mechanism):
+    """Return the coefficient indices (0..6) that are floated, not fixed,
+    for one mechanism component, per Table 1 (Cyburt et al. 2010).
+    Doesn't depend on the reactants, so it can be used before a fit.
+    """
+    mech_type = mechanism["type"]
+    if mech_type == "charge_induced_nonresonant":
+        return [3, 4, 5] if "s0" in mechanism else [0, 3, 4, 5]
+    if mech_type == "neutron_induced_nonresonant":
+        return [0, 3, 4, 5]
+    if mech_type == "narrow_resonant":
+        return [0]
+    raise ValueError(f"unsupported mechanism type: {mech_type!r}")
+
+
+def floated_param_count(mechanisms):
+    """Total number of floated coefficients across all mechanism
+    components of one reaction.
+
+    A rate table with this many points or fewer can't constrain the fit:
+    it will pass through every point exactly (0% residual) whether or not
+    it represents the data, so its quality can't be judged.
+    """
+    return sum(len(_mechanism_float_indices(m)) for m in mechanisms)
+
+
+def is_underdetermined(n_points, mechanisms):
+    """True if the table has no more points than floated coefficients."""
+    return n_points <= floated_param_count(mechanisms)
+
+
 def _mechanism_fixed_and_float(mechanism, reactants):
     """Return (fixed: {coeff_index: value}, float_idx: [coeff_index, ...])
     for one mechanism component, per Table 1 (Cyburt et al. 2010).
     """
     mech_type = mechanism["type"]
+    float_idx = _mechanism_float_indices(mechanism)
 
     if mech_type in ("charge_induced_nonresonant", "neutron_induced_nonresonant"):
         if len(reactants) != 2:
@@ -130,23 +207,18 @@ def _mechanism_fixed_and_float(mechanism, reactants):
 
         if mech_type == "charge_induced_nonresonant":
             fixed = {1: 0.0, 2: -4.2486 * (z1 * z1 * z2 * z2 * a_reduced) ** (1.0 / 3.0), 6: -2.0 / 3.0}
-            float_idx = [3, 4, 5]
             if "s0" in mechanism:
                 fixed[0] = np.log(_B * (z1 * z2 / a_reduced) ** (1.0 / 3.0) * mechanism["s0"])
-            else:
-                float_idx = [0, 3, 4, 5]
             return fixed, float_idx
 
         # neutron_induced_nonresonant
         ell = float(mechanism.get("l", 0))
         fixed = {1: 0.0, 2: 0.0, 6: ell}
-        float_idx = [0, 3, 4, 5]
         return fixed, float_idx
 
     if mech_type == "narrow_resonant":
         er = mechanism["er"]
         fixed = {1: -11.6045 * er, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0, 6: -1.5}
-        float_idx = [0]
         return fixed, float_idx
 
     raise ValueError(f"unsupported mechanism type: {mech_type!r}")

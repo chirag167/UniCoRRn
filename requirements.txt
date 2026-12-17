@@ -29,6 +29,7 @@ pure_eval==0.2.4
 Pygments==2.21.0
 pynucastro==3.0.0
 pyparsing==3.3.2
+pytest==9.2.0
 python-dateutil==2.9.0.post0
 scipy==1.18.1
 six==1.17.0

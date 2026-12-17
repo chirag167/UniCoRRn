@@ -19,6 +19,12 @@ All commands below run scripts with `./venv/bin/python`, so you don't need to ac
 
 `pynucastro` is only needed for `xml_to_reaclib.py --validate`. The conversion itself doesn't require it.
 
+To run the tests:
+
+```bash
+./venv/bin/python -m pytest tests
+```
+
 The `venv/` folder is not committed (it's in `.gitignore`). If you move or rename the repo folder after creating it, the venv's scripts (e.g. `venv/bin/pip`) stop working because they store the venv's original path. Delete `venv/` and repeat the last two setup commands to rebuild it.
 
 ## Pipeline
@@ -32,6 +38,8 @@ your_rate.csv --[csv_to_xml.py]--> X(TAMU) XML  <
 `examples/build_example.py` is not part of this pipeline — it's a fixed demo/regression check for `src/unicorrn/reaction.py` and doesn't take real data.
 
 ## Step 1: the input CSV
+
+The files in `data/` are fabricated test data, not real rates (see `data/README.md`).
 
 One CSV file = **one reaction's rate table only**. Reactants, products, and all metadata (Q-value, source, evaluator, date, status) are *not* read from the CSV — they're passed as command-line flags when you run `csv_to_xml.py`. This keeps the CSV to just the numbers you actually measured.
 
@@ -143,6 +151,8 @@ Run the command once per reaction/CSV, reusing the same `-o` file with `--append
 
 `data/cli_test.xml` now holds both reactions as separate items in one xmlcoll collection. Trying to `--append` a `name` that already exists in the file is an error (rename the reaction or fix the duplicate).
 
+If a reaction's rate table has no more points than its mechanisms float in the REACLIB fit (see Step 5, point 7), `csv_to_xml.py` prints a warning. The X file is still written and the exit status stays 0: the X file is a fine record of the data, only the later REACLIB fit is affected.
+
 ## Step 4: X(TAMU) -> Webnucleo
 
 ```bash
@@ -178,16 +188,18 @@ A naive fit that floats all 7 coefficients freely can fit a small table perfectl
 A few behaviors worth knowing about:
 
 1. **Every reaction needs `mechanisms` and a Q-value.** Both are required by REACLIB's format and can't be defaulted — a reaction missing either is skipped with a clear error (the rest of the file still converts).
-2. **Only 2-reactant reactions are supported** (REACLIB chapters 4, 5, 6, 7). Table 1's fitting rules describe two-body entrance-channel physics; 1- or 3-reactant reactions (e.g. decays, triple-alpha) aren't implemented yet and are skipped with an error rather than silently mishandled.
-3. **Emitted photons are dropped from the product list, not translated.** REACLIB doesn't track a photon as a nuclide token at all — `c12(p,g)n13` is chapter 4 with tokens `[c12, p, n13]`, not chapter 5 with an explicit `gamma`/`g` product. The converter strips `gamma`/`g`/`photon` from products before computing the chapter and writing the file.
-4. **Fits exceeding REACLIB's own 5% accuracy target are flagged, not hidden or rejected.** REACLIB's own paper states a proper fit should be within 5% of the data; this converter checks the same threshold and prints a `DEVIATION` warning to stderr for any reaction that misses it — mirroring REACLIB's own "deviations list" practice — but still writes it, since 5% may simply be unreachable with sparse data.
-5. **Multiple mechanisms are summed and fit jointly**, which is a genuinely nonlinear fit (a sum of exponentials isn't linear in the coefficients the way a single set is), using `scipy.optimize.least_squares`.
-6. **A 0% residual is not automatically good news.** If a reaction has fewer tabulated points than floated parameters, the fit is underdetermined and will interpolate exactly through every point regardless of whether it represents the data at all — the same trap the very first unconstrained-fit prototype hit. Check the point-count-vs-floated-parameter balance before trusting a suspiciously perfect fit.
-7. **`--validate`** reads the output back with pynucastro's real `ReacLibLibrary` reader and cross-checks its evaluated rate against this converter's own in-memory fit — confirming the ASCII serialization round-trips correctly (not re-checking fit quality, which is reported separately per point 4).
+2. **Names are translated to REACLIB's spelling.** Case is ignored, and these shorthands are mapped: `a`/`alpha`/`he4` -> `he4`, `p`/`h1` -> `p`, `n`/`n1` -> `n`, `d`/`h2` -> `d`, `t`/`h3` -> `t`. Any other name must be an element symbol plus mass number (e.g. `C12` -> `c12`). A reaction with a name that can't be translated (e.g. `12c`, `C-12`) is skipped with an error. The X file keeps your names as typed; only the REACLIB output is translated.
+3. **Only 2-reactant reactions are supported** (REACLIB chapters 4, 5, 6, 7). Table 1's fitting rules describe two-body entrance-channel physics; 1- or 3-reactant reactions (e.g. decays, triple-alpha) aren't implemented yet and are skipped with an error rather than silently mishandled.
+4. **Emitted photons are dropped from the product list, not translated.** REACLIB doesn't track a photon as a nuclide token at all — `c12(p,g)n13` is chapter 4 with tokens `[c12, p, n13]`, not chapter 5 with an explicit `gamma`/`g` product. The converter strips `gamma`/`g`/`photon` (any case) from products before computing the chapter and writing the file.
+5. **Fits exceeding REACLIB's own 5% accuracy target are flagged, not hidden or rejected.** REACLIB's own paper states a proper fit should be within 5% of the data; this converter checks the same threshold and prints a `DEVIATION` warning to stderr for any reaction that misses it — mirroring REACLIB's own "deviations list" practice — but still writes it, since 5% may simply be unreachable with sparse data.
+6. **Multiple mechanisms are summed and fit jointly**, which is a genuinely nonlinear fit (a sum of exponentials isn't linear in the coefficients the way a single set is), using `scipy.optimize.least_squares`.
+7. **Underdetermined fits are flagged and fail the run.** If a reaction has no more tabulated points than floated coefficients, the fit can pass through every point exactly (0% residual) regardless of whether it represents the data — the same trap the very first unconstrained-fit prototype hit. Floated coefficients per mechanism: `narrow_resonant` 1; `neutron_induced_nonresonant` 4; `charge_induced_nonresonant` 4, or 3 if `s0` is given. Such a reaction is still written, with an `UNDERDETERMINED` warning on stderr, and the script exits with status 1 so scripts and CI notice.
+8. **`--validate`** reads the output back with pynucastro's real `ReacLibLibrary` reader and cross-checks its evaluated rate against this converter's own in-memory fit — confirming the ASCII serialization round-trips correctly (not re-checking fit quality, which is reported separately per point 4).
 
 ## Output conventions in this repo
 
-- `data/` — input CSVs, mechanisms JSON files, and X(TAMU) XML files
+- `data/` — input CSVs, mechanisms JSON files, and X(TAMU) XML files (the bundled ones are fabricated; see `data/README.md`)
+- `tests/` — pytest tests
 - `WebNucleo/` — converted webnucleo XML files (point `convert_to_webnucleo.py -o` here directly)
 - `Reaclib/` — converted REACLIB text files (point `xml_to_reaclib.py -o` here directly)
 
@@ -201,3 +213,4 @@ A few behaviors worth knowing about:
 | `convert_to_webnucleo.py` | CLI: X(TAMU) XML -> webnucleo `reaction_data` XML |
 | `xml_to_reaclib.py` | CLI: X(TAMU) XML -> REACLIB text |
 | `examples/build_example.py` | fixed demo/regression check, not part of the real pipeline |
+| `tests/` | pytest tests (REACLIB name translation, underdetermined-fit check) |

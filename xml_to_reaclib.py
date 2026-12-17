@@ -14,6 +14,17 @@ target: fits worse than 5% relative to the measured table are flagged
 since 5% may simply be unreachable with sparse data -- this is reported,
 not silently hidden or silently accepted.
 
+A reaction whose rate table has no more points than the fit has floated
+coefficients is underdetermined: the fit passes through every point
+exactly (0% residual) whatever it does between and beyond them. It is
+written anyway, with an UNDERDETERMINED warning, and the script then
+exits with status 1 so scripts and CI notice.
+
+Reactant/product names are translated to REACLIB's spelling (case is
+ignored; p/h1 -> p, n/n1 -> n, d/h2 -> d, t/h3 -> t, a/alpha/he4 -> he4,
+element + mass number such as C12 -> c12). A reaction with a name that
+can't be translated is skipped with an error.
+
 Usage:
     python xml_to_reaclib.py x_tamu_file.xml -o out.reaclib --validate
 """
@@ -30,9 +41,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src
 from unicorrn.reaclib_fit import (
     _component_log_rate,
     fit_reaclib,
+    floated_param_count,
+    is_underdetermined,
     nuclide_z_a,
     reaclib_chapter,
     strip_photon_products,
+    to_reaclib_name,
 )
 from unicorrn.reaction import read_reaction_item
 
@@ -101,13 +115,15 @@ def convert(x_tamu_file, output_file, label="tamu"):
     all_lines = []
     n_written = 0
     n_failed = 0
+    n_underdetermined = 0
 
     for name, item in collection.get().items():
         reaction = read_reaction_item(item)
-        reactants = reaction["reactants"]
-        products = strip_photon_products(reaction["products"])
 
         try:
+            reactants = [to_reaclib_name(r) for r in reaction["reactants"]]
+            products = [to_reaclib_name(p) for p in strip_photon_products(reaction["products"])]
+
             if not reaction["mechanisms"]:
                 raise ValueError("no mechanisms declared (required for REACLIB conversion)")
             q_value_mev = reaction["meta"].get("q_value_mev")
@@ -127,6 +143,19 @@ def convert(x_tamu_file, output_file, label="tamu"):
                     file=sys.stderr,
                 )
 
+            n_points = len(reaction["rate_table"])
+            underdetermined = is_underdetermined(n_points, reaction["mechanisms"])
+            if underdetermined:
+                n_params = floated_param_count(reaction["mechanisms"])
+                print(
+                    f"  UNDERDETERMINED: {name} has {n_points} rate point(s) but the fit "
+                    f"floats {n_params} coefficient(s) -- the fit can pass through every "
+                    "point exactly, so its residual says nothing about its quality. "
+                    "Written anyway; add rate points or fix more coefficients "
+                    "(e.g. s0) before trusting it",
+                    file=sys.stderr,
+                )
+
             all_lines.extend(
                 serialize_reaction(
                     reactants, products, chapter,
@@ -134,6 +163,8 @@ def convert(x_tamu_file, output_file, label="tamu"):
                 )
             )
             n_written += 1
+            if underdetermined:
+                n_underdetermined += 1
         except ValueError as exc:
             print(f"error: skipping {name}: {exc}", file=sys.stderr)
             n_failed += 1
@@ -141,8 +172,13 @@ def convert(x_tamu_file, output_file, label="tamu"):
     with open(output_file, "w", encoding="utf-8") as handle:
         handle.write("\n".join(all_lines) + "\n")
 
-    print(f"wrote {n_written} reaction(s) to {output_file}" + (f" ({n_failed} skipped)" if n_failed else ""))
-    return n_written, n_failed
+    notes = []
+    if n_failed:
+        notes.append(f"{n_failed} skipped")
+    if n_underdetermined:
+        notes.append(f"{n_underdetermined} underdetermined")
+    print(f"wrote {n_written} reaction(s) to {output_file}" + (f" ({', '.join(notes)})" if notes else ""))
+    return n_written, n_failed, n_underdetermined
 
 
 def validate(x_tamu_file, output_file):
@@ -170,13 +206,14 @@ def validate(x_tamu_file, output_file):
         if not reaction["mechanisms"] or reaction["meta"].get("q_value_mev") is None:
             continue
         try:
-            fit = fit_reaclib(reaction["rate_table"], reaction["mechanisms"], reaction["reactants"])
+            reactants = [to_reaclib_name(r) for r in reaction["reactants"]]
+            products = [to_reaclib_name(p) for p in strip_photon_products(reaction["products"])]
+            fit = fit_reaclib(reaction["rate_table"], reaction["mechanisms"], reactants)
         except ValueError:
             continue
 
-        products = strip_photon_products(reaction["products"])
         key = tuple(sorted(
-            nuclide_z_a(x) for x in reaction["reactants"] + products
+            nuclide_z_a(x) for x in reactants + products
         ))
         if key not in rates_by_za:
             print(f"  {name}: NOT FOUND in read-back file", file=sys.stderr)
@@ -212,7 +249,7 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    _, n_failed = convert(args.x_tamu_file, args.output, label=args.label)
+    _, n_failed, n_underdetermined = convert(args.x_tamu_file, args.output, label=args.label)
 
     if args.validate:
         ok = validate(args.x_tamu_file, args.output)
@@ -220,7 +257,7 @@ def main(argv=None):
         if not ok:
             sys.exit(1)
 
-    if n_failed:
+    if n_failed or n_underdetermined:
         sys.exit(1)
 
 

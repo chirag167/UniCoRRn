@@ -45,6 +45,7 @@ import xmlcoll.coll as xc
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
+from unicorrn.reaclib_fit import floated_param_count, is_underdetermined
 from unicorrn.reaction import (
     FORMAT_NAME,
     FORMAT_VERSION,
@@ -208,6 +209,16 @@ def main(argv=None):
     collection.add_item(item)
     collection.write_to_xml(args.output)
     print(f"wrote {len(rate_table)}-row rate for '{args.name}' to {args.output}")
+
+    if is_underdetermined(len(rate_table), mechanisms):
+        print(
+            f"warning: {args.name}: {len(rate_table)} rate point(s) but these mechanisms "
+            f"float {floated_param_count(mechanisms)} coefficient(s) in the REACLIB fit -- "
+            "the REACLIB conversion will be underdetermined (it can pass through every "
+            "point exactly, so its quality can't be judged). The X file is written "
+            "as normal.",
+            file=sys.stderr,
+        )
 
     if args.validate:
         if validate_xml(args.output):
