@@ -32,6 +32,9 @@ entry per physical component, each requiring different fields:
     charge_induced_nonresonant: l (optional, default 0), s0 (optional)
     neutron_induced_nonresonant: l (optional, default 0)
     narrow_resonant: er (required, MeV)
+
+There is no Q-value property: every converter computes Q itself from
+AME2020 masses (see unicorrn.qvalue).
 """
 
 import xmlcoll.coll as xc
@@ -47,6 +50,8 @@ MECHANISM_TYPES = frozenset({
     "narrow_resonant",
 })
 
+STARLIB_FLAGS = frozenset({"v", "w", "g"})
+
 _MECHANISM_FIELD_CASTS = {
     "type": str,
     "l": int,
@@ -61,11 +66,11 @@ def build_reaction_item(
     products,
     rate_table,
     mechanisms,
-    q_value_mev=None,
     source=None,
     evaluator=None,
     date=None,
     status=None,
+    starlib_flag=None,
 ):
     """Build an xmlcoll Item representing one reaction rate.
 
@@ -78,7 +83,10 @@ def build_reaction_item(
         mechanisms: list of dicts, one per physical component contributing
             to the total rate, each with a "type" key (one of
             MECHANISM_TYPES) plus that type's fields (see module docstring).
-        q_value_mev, source, evaluator, date, status: optional metadata.
+        source, evaluator, date, status: optional metadata.
+        starlib_flag: optional STARLIB interaction flag, one of
+            STARLIB_FLAGS ('v' reverse/detailed balance, 'w' weak,
+            'g' gamma-ray transition); None means blank.
 
     Returns:
         xmlcoll.coll.Item
@@ -91,8 +99,12 @@ def build_reaction_item(
     for i, product in enumerate(products, start=1):
         props[("product", str(i))] = product
 
-    if q_value_mev is not None:
-        props["q_value_mev"] = q_value_mev
+    if starlib_flag is not None:
+        if starlib_flag not in STARLIB_FLAGS:
+            raise ValueError(
+                f"starlib_flag must be one of {sorted(STARLIB_FLAGS)}, got {starlib_flag!r}"
+            )
+        props["starlib_flag"] = starlib_flag
     if source is not None:
         props["source"] = source
     if evaluator is not None:

@@ -1,7 +1,7 @@
 # data/ — fabricated test data
 
-**Every file in this folder is FAKE.** The rate tables, mechanisms, and
-Q-values were made up to exercise the code. They are not measured or
+**Every file in this folder is FAKE.** The rate tables and mechanisms
+were made up to exercise the code. They are not measured or
 evaluated reaction rates and must not be used for science.
 
 | File | What it is |

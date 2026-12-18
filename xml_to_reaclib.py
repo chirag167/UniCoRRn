@@ -3,9 +3,9 @@ file, fitting each reaction's mechanisms to REACLIB's 7-parameter form
 per the physically-constrained rules in unicorrn/reaclib_fit.py (Cyburt
 et al. 2010, Table 1) rather than an unconstrained curve fit.
 
-Every reaction needs its mechanisms (see csv_to_xml.py's --mechanisms)
-and a Q-value -- both are required by REACLIB's format and can't be
-defaulted. Reactions with more or fewer than 2 reactants aren't
+Every reaction needs its mechanisms (see csv_to_xml.py's --mechanisms).
+The Q-value is computed from AME2020 masses (unicorrn.qvalue); a reaction
+whose Q can't be computed is skipped with an error. Reactions with more or fewer than 2 reactants aren't
 supported yet (Table 1's formulas are for two-body entrance channels).
 
 Each reaction's fit is checked against REACLIB's own published accuracy
@@ -38,7 +38,9 @@ import xmlcoll.coll as xc
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
+from unicorrn.qvalue import compute_q_value
 from unicorrn.reaclib_fit import (
+    DEVIATION_THRESHOLD_PCT,
     _component_log_rate,
     fit_reaclib,
     floated_param_count,
@@ -49,8 +51,6 @@ from unicorrn.reaclib_fit import (
     to_reaclib_name,
 )
 from unicorrn.reaction import read_reaction_item
-
-DEVIATION_THRESHOLD_PCT = 5.0  # REACLIB's own published fit-accuracy target
 
 
 def _pad74(line):
@@ -126,10 +126,7 @@ def convert(x_tamu_file, output_file, label="tamu"):
 
             if not reaction["mechanisms"]:
                 raise ValueError("no mechanisms declared (required for REACLIB conversion)")
-            q_value_mev = reaction["meta"].get("q_value_mev")
-            if q_value_mev is None:
-                raise ValueError("no Q-value (required by REACLIB's format)")
-            q_value_mev = float(q_value_mev)
+            q_value_mev = compute_q_value(reactants, products)
 
             chapter = reaclib_chapter(reactants, products)
             fit = fit_reaclib(reaction["rate_table"], reaction["mechanisms"], reactants)
@@ -203,7 +200,7 @@ def validate(x_tamu_file, output_file):
     all_ok = True
     for name, item in collection.get().items():
         reaction = read_reaction_item(item)
-        if not reaction["mechanisms"] or reaction["meta"].get("q_value_mev") is None:
+        if not reaction["mechanisms"]:
             continue
         try:
             reactants = [to_reaclib_name(r) for r in reaction["reactants"]]

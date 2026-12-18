@@ -12,7 +12,6 @@
         <property name="reactant" tag1="2">p</property>
         <property name="product" tag1="1">n13</property>
         <property name="product" tag1="2">gamma</property>
-        <property name="q_value_mev">1.9435</property>
         <property name="source">TAMU placeholder (schema test, not real data)</property>
         <property name="evaluator">C. Rathi</property>
         <property name="date">2026-09-03</property>

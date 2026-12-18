@@ -48,7 +48,6 @@ def _write_x(path, n_points, reactants=("c12", "p"), products=("n13", "gamma")):
         products=list(products),
         rate_table=TABLE[:n_points],
         mechanisms=[RESONANT, CHARGED],
-        q_value_mev=1.9435,
     ))
     collection.write_to_xml(str(path))
 

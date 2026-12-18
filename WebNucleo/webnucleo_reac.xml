@@ -1,7 +1,7 @@
 <reaction_data>
   <!--c12 + h1 -> n13 + gamma-->
   <reaction>
-    <source>TAMU placeholder (CLI test); evaluator: C. Rathi; date: 2026-09-03; Q = 1.9435 MeV; NOTE: X(TAMU) source carries rate uncertainties (sigma_low/sigma_high) not representable in webnucleo's rate_table type; see the original X(TAMU) file for those.</source>
+    <source>TAMU placeholder run; evaluator: C. Rathi; date: 2026-09-03; Q = 1.94349 MeV (AME2020); NOTE: X(TAMU) source carries rate uncertainties (sigma_low/sigma_high) not representable in webnucleo's rate_table type; see the original X(TAMU) file for those.</source>
     <reactant>c12</reactant>
     <reactant>h1</reactant>
     <product>n13</product>
@@ -41,7 +41,7 @@
   </reaction>
   <!--o16 + he4 -> ne20 + gamma-->
   <reaction>
-    <source>X(TAMU)</source>
+    <source>Q = 4.72985 MeV (AME2020)</source>
     <reactant>o16</reactant>
     <reactant>he4</reactant>
     <product>ne20</product>

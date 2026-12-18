@@ -20,6 +20,11 @@ than silently:
    <source> text and a warning is printed; they are not machine-readable
    in the converted file. The original X(TAMU) file remains the record of
    record for uncertainties.
+
+The Q-value written into <source> is computed from AME2020 masses
+(unicorrn.qvalue). A reaction whose Q can't be computed is skipped with
+an error, the other reactions are still written, and the script exits
+with status 1.
 """
 
 import argparse
@@ -31,6 +36,7 @@ import xmlcoll.coll as xc
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
+from unicorrn.qvalue import MASS_SOURCE, compute_q_value
 from unicorrn.reaction import read_reaction_item
 
 NAME_ALIASES = {
@@ -55,8 +61,13 @@ def to_webnucleo_name(name):
 
 def build_webnucleo_reaction(reaction_dict):
     """Build a wnutils.xml.Reaction from an X(TAMU) reaction dict, as
-    returned by x_tamu.reaction.read_reaction_item.
+    returned by unicorrn.reaction.read_reaction_item.
+
+    Raises:
+        ValueError: if the reaction's Q-value can't be computed.
     """
+    q_value_mev = compute_q_value(reaction_dict["reactants"], reaction_dict["products"])
+
     reaction = wx.Reaction()
     reaction.reactants = [to_webnucleo_name(r) for r in reaction_dict["reactants"]]
     reaction.products = [to_webnucleo_name(p) for p in reaction_dict["products"]]
@@ -69,8 +80,7 @@ def build_webnucleo_reaction(reaction_dict):
         source_parts.append(f"evaluator: {meta['evaluator']}")
     if "date" in meta:
         source_parts.append(f"date: {meta['date']}")
-    if "q_value_mev" in meta:
-        source_parts.append(f"Q = {meta['q_value_mev']} MeV")
+    source_parts.append(f"Q = {q_value_mev:.6g} MeV ({MASS_SOURCE})")
 
     rate_table = reaction_dict["rate_table"]
     has_sigma = any(row[2] is not None or row[3] is not None for row in rate_table)
@@ -102,21 +112,31 @@ def convert(x_tamu_file, output_file, do_validate=False):
     collection.update_from_xml(x_tamu_file)
 
     reactions = {}
+    n_failed = 0
     for name, item in collection.get().items():
         reaction_dict = read_reaction_item(item)
-        reactions[name] = build_webnucleo_reaction(reaction_dict)
+        try:
+            reactions[name] = build_webnucleo_reaction(reaction_dict)
+        except ValueError as exc:
+            print(f"error: skipping {name}: {exc}", file=sys.stderr)
+            n_failed += 1
 
     if not reactions:
-        sys.exit(f"error: no reaction items found in {x_tamu_file}")
+        sys.exit(f"error: no reactions to write from {x_tamu_file}")
 
     new_xml = wx.New_Xml(xml_type="reaction_data")
     new_xml.set_reaction_data(reactions)
     new_xml.write(output_file)
-    print(f"wrote {len(reactions)} reaction(s) to {output_file}")
+    print(
+        f"wrote {len(reactions)} reaction(s) to {output_file}"
+        + (f" ({n_failed} skipped)" if n_failed else "")
+    )
 
     if do_validate:
         wx.validate(output_file)
         print("schema validation: OK (libnucnet__reac.xsd)")
+
+    return n_failed
 
 
 def parse_args(argv=None):
@@ -134,7 +154,9 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    convert(args.x_tamu_file, args.output, do_validate=args.do_validate)
+    n_failed = convert(args.x_tamu_file, args.output, do_validate=args.do_validate)
+    if n_failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

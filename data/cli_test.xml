@@ -12,7 +12,6 @@
         <property name="reactant" tag1="2">p</property>
         <property name="product" tag1="1">n13</property>
         <property name="product" tag1="2">gamma</property>
-        <property name="q_value_mev">1.9435</property>
         <property name="source">TAMU placeholder run</property>
         <property name="evaluator">C. Rathi</property>
         <property name="date">2026-09-03</property>
@@ -54,7 +53,6 @@
         <property name="reactant" tag1="2">he4</property>
         <property name="product" tag1="1">ne20</property>
         <property name="product" tag1="2">gamma</property>
-        <property name="q_value_mev">4.73</property>
         <property name="status">placeholder</property>
         <property name="rate" tag1="t9" tag2="000">0.1</property>
         <property name="rate" tag1="value" tag2="000">7e-18</property>

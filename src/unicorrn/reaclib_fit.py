@@ -35,6 +35,9 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.special import logsumexp
 
+# REACLIB's own published fit-accuracy target (Cyburt et al. 2010).
+DEVIATION_THRESHOLD_PCT = 5.0
+
 # --- physical constants (Cyburt et al. 2010, Table 1) ---
 _B = 7.8318e9          # cm^3 s^-1 mol^-1 MeV^-1 barn^-1 (q-induced NR a0)
 _D = 1.5394e11         # cm^3 s^-1 mol^-1 MeV^-1 (narrow resonant a0)
@@ -234,6 +237,13 @@ def _component_log_rate(t9, coeffs):
         + coeffs[5] * t9 ** (5.0 / 3.0)
         + coeffs[6] * np.log(t9)
     )
+
+
+def evaluate_fit(t9, coeffs_list):
+    """Total rate sum_i exp(set_i(T9)) of a fit, at one T9 or an array."""
+    t9 = np.atleast_1d(np.asarray(t9, dtype=float))
+    logs = np.stack([_component_log_rate(t9, c) for c in coeffs_list], axis=0)
+    return np.exp(logsumexp(logs, axis=0))
 
 
 def fit_reaclib(rate_table, mechanisms, reactants):

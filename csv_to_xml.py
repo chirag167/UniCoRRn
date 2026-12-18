@@ -23,7 +23,7 @@ Usage:
     python csv_to_xml.py rate.csv c12_pg_n13 \\
         --reactants c12,p --products n13,gamma \\
         --mechanisms mechanisms.json \\
-        --q 1.9435 --source "TAMU 2026 run" --evaluator "C. Rathi" \\
+        --source "TAMU 2026 run" --evaluator "C. Rathi" \\
         --date 2026-09-03 --status recommended \\
         -o out.xml
 
@@ -50,6 +50,7 @@ from unicorrn.reaction import (
     FORMAT_NAME,
     FORMAT_VERSION,
     MECHANISM_TYPES,
+    STARLIB_FLAGS,
     build_reaction_item,
 )
 
@@ -159,11 +160,15 @@ def parse_args(argv=None):
         "total rate (charge_induced_nonresonant / neutron_induced_nonresonant / "
         "narrow_resonant); see README for the field schema",
     )
-    parser.add_argument("--q", type=float, default=None, dest="q_value_mev", help="Q-value in MeV")
     parser.add_argument("--source", default=None)
     parser.add_argument("--evaluator", default=None)
     parser.add_argument("--date", default=None)
     parser.add_argument("--status", default=None, help="e.g. recommended, upper_limit, placeholder")
+    parser.add_argument(
+        "--starlib-flag", choices=sorted(STARLIB_FLAGS), default=None,
+        help="STARLIB interaction flag: v (reverse rate from detailed balance), "
+        "w (weak interaction), g (gamma-ray transition); omit for blank",
+    )
     parser.add_argument("--delimiter", default=",", help="rate file column delimiter (default: ',')")
     parser.add_argument("--lab", default="TAMU", help="lab tag written into new collection metadata")
     parser.add_argument("-o", "--output", required=True, help="output X(TAMU) XML file")
@@ -200,11 +205,11 @@ def main(argv=None):
         products=[p.strip() for p in args.products.split(",")],
         rate_table=rate_table,
         mechanisms=mechanisms,
-        q_value_mev=args.q_value_mev,
         source=args.source,
         evaluator=args.evaluator,
         date=args.date,
         status=args.status,
+        starlib_flag=args.starlib_flag,
     )
     collection.add_item(item)
     collection.write_to_xml(args.output)

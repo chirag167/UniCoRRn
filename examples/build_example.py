@@ -53,7 +53,6 @@ def main():
         products=["n13", "gamma"],
         rate_table=RATE_TABLE,
         mechanisms=[{"type": "charge_induced_nonresonant", "l": 1}],
-        q_value_mev=1.9435,
         source="TAMU placeholder (schema test, not real data)",
         evaluator="C. Rathi",
         date="2026-09-03",
