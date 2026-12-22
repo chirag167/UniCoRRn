@@ -1,13 +1,16 @@
 """STARLIB conversion: grid, interpolation, uncertainties, extrapolation,
 header layout, number formatting, warnings/exit codes and --validate."""
 
+import json
 import math
 
+import numpy as np
 import pytest
 import xmlcoll.coll as xc
 
 import csv_to_xml
 import xml_to_starlib
+from unicorrn.reaclib_fit import evaluate_fit, nonresonant_fixed
 from unicorrn.reaction import build_reaction_item, read_reaction_item
 from unicorrn.starlib import (
     STARLIB_GRID,
@@ -18,9 +21,6 @@ from unicorrn.starlib import (
     read_starlib,
     regrid,
 )
-
-RESONANT = {"type": "narrow_resonant", "er": 0.5}
-
 
 def _row(t9, rate, low=None, high=None):
     return (t9, rate, low, high)
@@ -136,12 +136,12 @@ def test_header_flag_and_short_label_positions():
 FULL_GRID_TABLE = [_row(t, 1e-3 * t ** 2, 0.9e-3 * t ** 2, 1.2e-3 * t ** 2) for t in STARLIB_GRID]
 
 
-def _write_x(path, rate_table, mechanisms=(RESONANT,), reactants=("c12", "p"),
+def _write_x(path, rate_table, reactants=("c12", "p"),
              products=("n13", "gamma"), starlib_flag=None):
     collection = xc.Collection()
     collection.add_item(build_reaction_item(
         name="test_rxn", reactants=list(reactants), products=list(products),
-        rate_table=rate_table, mechanisms=list(mechanisms), starlib_flag=starlib_flag,
+        rate_table=rate_table, starlib_flag=starlib_flag,
     ))
     collection.write_to_xml(str(path))
 
@@ -165,27 +165,67 @@ def test_full_grid_table_needs_no_extrapolation_and_validates(tmp_path, capsys):
     assert entry["rows"][45] == ("1.00E+00", "1.000E-03", f"{math.sqrt(1.2 / 0.9):.3E}")
 
 
+def _fit_table(t9_values, resonance=True):
+    """A table the automatic fit reproduces exactly: its own non-resonant
+    form for c12 + p, optionally plus one resonance-shaped term."""
+    _, fixed = nonresonant_fixed(["c12", "p"])
+    sets = [np.array([18.0, 0.0, fixed[2], -2.0, 0.3, -0.02, fixed[6]])]
+    if resonance:
+        sets.append(np.array([8.0, -11.6045 * 0.42, 0, 0, 0, 0, -1.5]))
+    rate = lambda t: float(evaluate_fit(t, sets)[0])
+    return [_row(t, rate(t), 0.9 * rate(t), 1.1 * rate(t)) for t in t9_values], rate
+
+
 def test_extrapolation_uses_fit_and_extra_fu(tmp_path, capsys):
-    # an exactly-resonant table, so the 1-parameter fit is perfect
-    er, a0 = 0.5, 2.0
-    rate = lambda t: math.exp(a0 - 11.6045 * er / t - 1.5 * math.log(t))
-    table = [_row(t, rate(t), 0.9 * rate(t), 1.1 * rate(t)) for t in (0.5, 0.7, 1.0, 1.5, 2.0)]
+    table, rate = _fit_table(np.geomspace(0.05, 2.0, 20))
     _write_x(tmp_path / "x.xml", table)
-    out = _run(tmp_path, "--label", "tamu", "--extra-fu", "3")
+    out = _run(tmp_path, "--label", "tamu", "--extra-fu", "3")   # no SystemExit -> exit 0
     err = capsys.readouterr().err
     assert "extrapolated with the REACLIB fit" in err and "--extra-fu = 3" in err
+    assert "contains 1 inferred resonance set(s) (Er = 0.420 MeV)" in err
     rows = {float(r[0]): r for r in read_starlib(out)[0]["rows"]}
-    assert float(rows[10.0][1]) == pytest.approx(rate(10.0), rel=1e-3)
+    assert float(rows[10.0][1]) == pytest.approx(rate(10.0), rel=2e-3)
     assert rows[10.0][2] == "3.000E+00"
-    assert rows[0.001] == ("1.00E-03", "0.000E+00", "1.000E+00")   # underflow
+    assert float(rows[0.001][1]) == pytest.approx(rate(0.001), rel=2e-3)
+    assert rows[0.001][2] == "3.000E+00"
+
+    report = json.loads((tmp_path / "out.starlib.fit.json").read_text())
+    sets = report["reactions"]["test_rxn"]["sets"]
+    assert [s_["flag"] for s_ in sets] == ["n", "r"]
+
+
+def test_no_resonance_warning_when_fit_is_nonresonant_only(tmp_path, capsys):
+    table, _ = _fit_table(np.geomspace(0.05, 2.0, 20), resonance=False)
+    _write_x(tmp_path / "x.xml", table)
+    _run(tmp_path, "--label", "tamu")
+    err = capsys.readouterr().err
+    assert "extrapolated with the REACLIB fit" in err and "inferred resonance" not in err
 
 
 def test_bad_extrapolation_fit_warns_and_exits_1(tmp_path, capsys):
-    _write_x(tmp_path / "x.xml", [_row(0.1, 1e-5, 0.9e-5, 1.1e-5)])  # 1 point, 1 parameter
+    # 6 points: only the 4-coefficient fit is usable, and it can't follow the resonance
+    table, _ = _fit_table(np.geomspace(0.05, 5.0, 6))
+    _write_x(tmp_path / "x.xml", table)
     with pytest.raises(SystemExit) as exc:
         _run(tmp_path, "--label", "tamu")
     assert exc.value.code == 1
-    assert "UNDERDETERMINED" in capsys.readouterr().err
+    assert "DEVIATION" in capsys.readouterr().err
+
+
+def test_small_table_skipped_exit_1(tmp_path, capsys):
+    table, _ = _fit_table(np.geomspace(0.1, 5.0, 4))
+    _write_x(tmp_path / "x.xml", table)
+    with pytest.raises(SystemExit) as exc:
+        _run(tmp_path, "--label", "tamu")
+    assert exc.value.code == 1
+    assert "error: skipping test_rxn" in capsys.readouterr().err
+
+
+def test_no_fit_report_when_no_extrapolation(tmp_path):
+    _write_x(tmp_path / "x.xml", FULL_GRID_TABLE)
+    (tmp_path / "out.starlib.fit.json").write_text("{}")   # left over from an earlier run
+    _run(tmp_path, "--label", "tamu")
+    assert not (tmp_path / "out.starlib.fit.json").exists()
 
 
 def test_no_uncertainties_warns_but_exits_0(tmp_path, capsys):
@@ -243,11 +283,10 @@ def test_validate_catches_a_corrupted_file(tmp_path, monkeypatch):
 
 def test_csv_to_xml_starlib_flag_round_trip(tmp_path):
     (tmp_path / "rate.csv").write_text("t9,value\n0.1,1e-5\n1.0,1e-2\n")
-    (tmp_path / "mech.json").write_text('[{"type": "narrow_resonant", "er": 0.5}]')
     out = tmp_path / "x.xml"
     csv_to_xml.main([
         str(tmp_path / "rate.csv"), "rxn", "--reactants", "c12,p", "--products", "n13,gamma",
-        "--mechanisms", str(tmp_path / "mech.json"), "--starlib-flag", "w", "-o", str(out),
+        "--starlib-flag", "w", "-o", str(out),
     ])
     collection = xc.Collection()
     collection.update_from_xml(str(out))
@@ -257,10 +296,10 @@ def test_csv_to_xml_starlib_flag_round_trip(tmp_path):
 def test_csv_to_xml_rejects_bad_starlib_flag(tmp_path):
     with pytest.raises(SystemExit):
         csv_to_xml.main(["r.csv", "rxn", "--reactants", "c12,p", "--products", "n13",
-                         "--mechanisms", "m.json", "--starlib-flag", "x", "-o", str(tmp_path / "x.xml")])
+                         "--starlib-flag", "x", "-o", str(tmp_path / "x.xml")])
 
 
 def test_csv_to_xml_has_no_q_option(tmp_path):
     with pytest.raises(SystemExit):
         csv_to_xml.main(["r.csv", "rxn", "--reactants", "c12,p", "--products", "n13",
-                         "--mechanisms", "m.json", "--q", "1.9", "-o", str(tmp_path / "x.xml")])
+                         "--q", "1.9", "-o", str(tmp_path / "x.xml")])

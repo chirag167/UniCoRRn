@@ -40,7 +40,6 @@ def _write_x(path, reactants, products):
     collection.add_item(build_reaction_item(
         name="test_rxn", reactants=reactants, products=products,
         rate_table=[(0.1, 1e-10, None, None), (1.0, 1e-3, None, None)],
-        mechanisms=[{"type": "narrow_resonant", "er": 1.0}],
     ))
     collection.write_to_xml(str(path))
 

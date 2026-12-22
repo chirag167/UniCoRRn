@@ -1,0 +1,121 @@
+{
+  "description": "UniCoRRn automatic REACLIB fit report",
+  "note": "Inferred resonance energies are fit results, not measurements.",
+  "target_max_deviation_pct": 5.0,
+  "reactions": {
+    "c12_pg_n13": {
+      "reactants": [
+        "c12",
+        "p"
+      ],
+      "products": [
+        "n13"
+      ],
+      "n_points": 30,
+      "n_fitted_coefficients": 6,
+      "max_deviation_pct": 0.03461783706548805,
+      "reached_target": true,
+      "neutron_l": null,
+      "sets": [
+        {
+          "flag": "n",
+          "kind": "nonresonant_charge_induced",
+          "coefficients": [
+            16.999756993280048,
+            0.0,
+            -13.659222399612037,
+            -1.4992853865186244,
+            0.1995630945209853,
+            -0.009929082649782057,
+            -0.6666666666666666
+          ]
+        },
+        {
+          "flag": "r",
+          "kind": "resonance",
+          "coefficients": [
+            9.000232252869113,
+            -4.874091315603762,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.5
+          ],
+          "inferred_resonance_energy_mev": 0.4200173480635755
+        }
+      ]
+    },
+    "o16_ag_ne20": {
+      "reactants": [
+        "o16",
+        "he4"
+      ],
+      "products": [
+        "ne20"
+      ],
+      "n_points": 30,
+      "n_fitted_coefficients": 10,
+      "max_deviation_pct": 0.02492200477810976,
+      "reached_target": true,
+      "neutron_l": null,
+      "sets": [
+        {
+          "flag": "n",
+          "kind": "nonresonant_charge_induced",
+          "coefficients": [
+            24.000276719529573,
+            0.0,
+            -39.75354164022778,
+            -2.0013754667470964,
+            0.30498826081416613,
+            -0.02095269846327978,
+            -0.6666666666666666
+          ]
+        },
+        {
+          "flag": "r",
+          "kind": "resonance",
+          "coefficients": [
+            -94.47463093764365,
+            -10.930126945974834,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.5
+          ],
+          "inferred_resonance_energy_mev": 0.9418869357555116
+        },
+        {
+          "flag": "r",
+          "kind": "resonance",
+          "coefficients": [
+            9.499123751559948,
+            -25.52556025837168,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.5
+          ],
+          "inferred_resonance_energy_mev": 2.1996260294171814
+        },
+        {
+          "flag": "r",
+          "kind": "resonance",
+          "coefficients": [
+            4.499928434152351,
+            -10.327995811299918,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.5
+          ],
+          "inferred_resonance_energy_mev": 0.8899992081778549
+        }
+      ]
+    }
+  }
+}

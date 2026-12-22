@@ -12,10 +12,14 @@ How each reaction's grid is filled:
       f.u. = --extra-fu (default 10), with a warning. A reaction with no
       uncertainties at all gets --extra-fu everywhere, with a warning.
     - Outside the measured range, the rate comes from the reaction's
-      physics-constrained REACLIB fit (unicorrn/reaclib_fit.py) and the
-      f.u. is --extra-fu. If that fit is UNDERDETERMINED or misses the 5%
-      accuracy target, the reaction is written with a warning and the
-      script exits with status 1.
+      automatic REACLIB fit (unicorrn/reaclib_fit.py) and the f.u. is
+      --extra-fu. A warning says so when that fit contains inferred
+      resonance sets (exit status 0). If the fit misses the 5% accuracy
+      target, the reaction is written with a warning and the script
+      exits with status 1. The fits used are written to
+      <output>.fit.json.
+    - A rate table with fewer than 5 points is skipped with an error
+      (exit status 1), as in the REACLIB converter.
     - Rates below 1e-99 are written as 0.000E+00 with f.u. 1.000E+00, as
       STARLIB does; values too large for the format are clamped to
       9.999E+99 with a warning (exit status 1).
@@ -35,23 +39,22 @@ import argparse
 import os
 import sys
 
-import numpy as np
-import xmlcoll.coll as xc
-
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
 from unicorrn.qvalue import compute_q_value
 from unicorrn.reaclib_fit import (
     DEVIATION_THRESHOLD_PCT,
+    FIT_REPORT_SUFFIX,
+    MIN_POINTS,
+    auto_fit,
     evaluate_fit,
-    fit_reaclib,
-    floated_param_count,
-    is_underdetermined,
+    fit_report_entry,
     reaclib_chapter,
     strip_photon_products,
     to_reaclib_name,
+    write_fit_report,
 )
-from unicorrn.reaction import read_reaction_item
+from unicorrn.reaction import read_collection
 from unicorrn.starlib import (
     LABEL_WIDTH,
     ORIGIN_EXTRAPOLATED,
@@ -72,14 +75,16 @@ def _warn(message):
 
 
 def convert_reaction(name, reaction, label, extra_fu, extra_fu_is_default):
-    """Convert one reaction dict. Returns (lines, needs_attention), where
-    needs_attention is True if a warning that should fail the run (exit 1)
-    was printed.
+    """Convert one reaction dict. Returns (lines, needs_attention,
+    fit_entry): needs_attention is True if a warning that should fail the
+    run (exit 1) was printed; fit_entry is the .fit.json summary of the
+    fit used to extrapolate, or None if no extrapolation was needed.
 
     Raises:
         ValueError: if the reaction can't be converted (it's skipped).
     """
     needs_attention = False
+    fit_entry = None
     extra_fu_note = f"--extra-fu = {extra_fu:g}" + (" (default)" if extra_fu_is_default else "")
 
     reactants = [to_reaclib_name(r) for r in reaction["reactants"]]
@@ -93,6 +98,10 @@ def convert_reaction(name, reaction, label, extra_fu, extra_fu_is_default):
     )
 
     rows = check_rate_table(reaction["rate_table"])
+    if len(rows) < MIN_POINTS:
+        raise ValueError(
+            f"rate table has {len(rows)} point(s); at least {MIN_POINTS} are needed"
+        )
     points = regrid(rows, extra_fu)
 
     # --- uncertainty warnings (don't fail the run) ---
@@ -112,9 +121,8 @@ def convert_reaction(name, reaction, label, extra_fu, extra_fu_is_default):
     # --- extrapolation from the REACLIB fit ---
     extrapolated = [p for p in points if p["origin"] == ORIGIN_EXTRAPOLATED]
     if extrapolated:
-        if not reaction["mechanisms"]:
-            raise ValueError("no mechanisms declared (needed for the REACLIB fit used to extrapolate)")
-        fit = fit_reaclib(rows, reaction["mechanisms"], reactants)
+        fit = auto_fit(rows, reactants)
+        fit_entry = fit_report_entry(fit, reactants, products)
         values = evaluate_fit([p["t9"] for p in extrapolated], fit["coeffs"])
         for point, value in zip(extrapolated, values):
             point["rate"] = float(value)
@@ -131,19 +139,17 @@ def convert_reaction(name, reaction, label, extra_fu, extra_fu_is_default):
             f"({', '.join(ranges)}) extrapolated with the REACLIB fit, f.u. from {extra_fu_note}"
         )
 
-        n_points = len(rows)
-        if is_underdetermined(n_points, reaction["mechanisms"]):
+        energies = fit["resonance_energies_mev"]
+        if energies:
             _warn(
-                f"UNDERDETERMINED: {name}: the REACLIB fit used for extrapolation has "
-                f"{n_points} rate point(s) for {floated_param_count(reaction['mechanisms'])} "
-                "floated coefficient(s), so the extrapolated rates can't be trusted"
+                f"WARNING: {name}: the fit used for extrapolation contains {len(energies)} "
+                f"inferred resonance set(s) (Er = {', '.join(f'{e:.3f}' for e in energies)} MeV); "
+                "these are fit results, not measurements, so treat the extrapolated rates with care"
             )
-            needs_attention = True
-        max_dev_pct = float(np.max(np.abs(fit["rel_resid"])) * 100)
-        if max_dev_pct > DEVIATION_THRESHOLD_PCT:
+        if not fit["reached_target"]:
             _warn(
                 f"DEVIATION: {name}: the REACLIB fit used for extrapolation misses the "
-                f"measured table by up to {max_dev_pct:.1f}% (target {DEVIATION_THRESHOLD_PCT}%), "
+                f"measured table by up to {fit['max_dev_pct']:.1f}% (target {DEVIATION_THRESHOLD_PCT}%), "
                 "so the extrapolated rates can't be trusted"
             )
             needs_attention = True
@@ -159,12 +165,13 @@ def convert_reaction(name, reaction, label, extra_fu, extra_fu_is_default):
         _warn(f"OVERFLOW: {name}: {n_clamped} value(s) too large for STARLIB's format, clamped to 9.999E+99")
         needs_attention = True
 
-    return lines, needs_attention
+    return lines, needs_attention, fit_entry
 
 
 def convert(x_tamu_file, output_file, label, extra_fu=DEFAULT_EXTRA_FU, extra_fu_is_default=True):
     """Returns (n_written, n_failed, n_attention, written) where written maps
-    reaction name -> the lines written for it (used by --validate)."""
+    reaction name -> the lines written for it (used by --validate). Also
+    writes <output>.fit.json for the reactions that needed a fit."""
     if len(label) > LABEL_WIDTH:
         print(
             f"warning: --label {label!r} is longer than {LABEL_WIDTH} characters; "
@@ -173,33 +180,47 @@ def convert(x_tamu_file, output_file, label, extra_fu=DEFAULT_EXTRA_FU, extra_fu
         )
         label = label[:LABEL_WIDTH]
 
-    collection = xc.Collection()
-    collection.update_from_xml(x_tamu_file)
-
     written = {}
+    fit_entries = {}
     n_failed = 0
     n_attention = 0
-    for name, item in collection.get().items():
-        reaction = read_reaction_item(item)
+    for reaction in read_collection(x_tamu_file):
+        name = reaction["name"]
         try:
-            lines, needs_attention = convert_reaction(name, reaction, label, extra_fu, extra_fu_is_default)
+            lines, needs_attention, fit_entry = convert_reaction(
+                name, reaction, label, extra_fu, extra_fu_is_default,
+            )
         except ValueError as exc:
             print(f"error: skipping {name}: {exc}", file=sys.stderr)
             n_failed += 1
             continue
         written[name] = lines
         n_attention += needs_attention
+        if fit_entry is not None:
+            fit_entries[name] = fit_entry
 
     with open(output_file, "w", encoding="utf-8") as handle:
         for lines in written.values():
             handle.write("\n".join(lines) + "\n")
+
+    # the report lists only reactions that used a fit; a report left over
+    # from an earlier run of the same output would describe other data
+    report_file = output_file + FIT_REPORT_SUFFIX
+    if fit_entries:
+        write_fit_report(report_file, fit_entries)
+    elif os.path.exists(report_file):
+        os.remove(report_file)
 
     notes = []
     if n_failed:
         notes.append(f"{n_failed} skipped")
     if n_attention:
         notes.append(f"{n_attention} with warnings that need attention")
-    print(f"wrote {len(written)} reaction(s) to {output_file}" + (f" ({', '.join(notes)})" if notes else ""))
+    print(
+        f"wrote {len(written)} reaction(s) to {output_file}"
+        + (f" ({', '.join(notes)})" if notes else "")
+        + (f"; fit report in {report_file}" if fit_entries else "")
+    )
     return len(written), n_failed, n_attention, written
 
 

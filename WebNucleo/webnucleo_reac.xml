@@ -9,32 +9,152 @@
     <rate_table>
       <point>
         <t9>0.01</t9>
-        <rate>1.2e-22</rate>
+        <rate>1.102e-19</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.015</t9>
+        <rate>2.432e-16</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.02</t9>
+        <rate>3.065e-14</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.03</t9>
+        <rate>1.28e-11</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.04</t9>
+        <rate>5.623e-10</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.05</t9>
+        <rate>8.174e-09</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.06</t9>
+        <rate>6.236e-08</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.08</t9>
+        <rate>1.184e-06</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>0.1</t9>
-        <rate>3.4e-11</rate>
+        <rate>9.452e-06</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.12</t9>
+        <rate>4.561e-05</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.15</t9>
+        <rate>0.0002718</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.2</t9>
+        <rate>0.002197</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.25</t9>
+        <rate>0.009741</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.3</t9>
+        <rate>0.03315</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.4</t9>
+        <rate>0.3052</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>0.5</t9>
-        <rate>2.1e-05</rate>
+        <rate>1.77</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.6</t9>
+        <rate>6.167</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.7</t9>
+        <rate>15.02</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.8</t9>
+        <rate>28.9</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>1.0</t9>
-        <rate>0.0045</rate>
+        <rate>69.56</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>1.25</t9>
+        <rate>133.8</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>1.5</t9>
+        <rate>200.0</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>2.0</t9>
-        <rate>0.18</rate>
+        <rate>315.5</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>2.5</t9>
+        <rate>406.6</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>3.0</t9>
+        <rate>483.3</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>4.0</t9>
+        <rate>626.2</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>5.0</t9>
-        <rate>3.3</rate>
+        <rate>780.1</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>6.0</t9>
+        <rate>954.3</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>8.0</t9>
+        <rate>1364.0</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>10.0</t9>
+        <rate>1842.0</rate>
         <sef>1.0</sef>
       </point>
     </rate_table>
@@ -48,23 +168,153 @@
     <product>gamma</product>
     <rate_table>
       <point>
+        <t9>0.01</t9>
+        <rate>2.721e-69</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.015</t9>
+        <rate>2.64e-59</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.02</t9>
+        <rate>5.232e-53</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.03</t9>
+        <rate>4.067e-45</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.04</t9>
+        <rate>3.808e-40</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.05</t9>
+        <rate>1.298e-36</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.06</t9>
+        <rate>6.381e-34</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.08</t9>
+        <rate>5.278e-30</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
         <t9>0.1</t9>
-        <rate>7e-18</rate>
+        <rate>3.189e-27</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.12</t9>
+        <rate>4.182e-25</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.15</t9>
+        <rate>1.088e-22</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.2</t9>
+        <rate>1.143e-19</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.25</t9>
+        <rate>8.318e-16</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.3</t9>
+        <rate>6.131e-13</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.4</t9>
+        <rate>2.176e-09</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>0.5</t9>
-        <rate>2.4e-08</rate>
+        <rate>2.723e-07</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.6</t9>
+        <rate>6.478e-06</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.7</t9>
+        <rate>6.011e-05</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>0.8</t9>
+        <rate>0.0003111</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>1.0</t9>
-        <rate>0.00051</rate>
+        <rate>0.002944</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>1.25</t9>
+        <rate>0.01663</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>1.5</t9>
+        <rate>0.05041</rate>
         <sef>1.0</sef>
       </point>
       <point>
         <t9>2.0</t9>
-        <rate>0.32</rate>
+        <rate>0.1956</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>2.5</t9>
+        <rate>0.4903</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>3.0</t9>
+        <rate>1.074</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>4.0</t9>
+        <rate>3.691</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>5.0</t9>
+        <rate>8.342</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>6.0</t9>
+        <rate>14.27</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>8.0</t9>
+        <rate>27.02</rate>
+        <sef>1.0</sef>
+      </point>
+      <point>
+        <t9>10.0</t9>
+        <rate>39.81</rate>
         <sef>1.0</sef>
       </point>
     </rate_table>

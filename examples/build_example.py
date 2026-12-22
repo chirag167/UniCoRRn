@@ -52,7 +52,6 @@ def main():
         reactants=["c12", "p"],
         products=["n13", "gamma"],
         rate_table=RATE_TABLE,
-        mechanisms=[{"type": "charge_induced_nonresonant", "l": 1}],
         source="TAMU placeholder (schema test, not real data)",
         evaluator="C. Rathi",
         date="2026-09-03",
@@ -88,7 +87,6 @@ def main():
     assert restored["reactants"] == ["c12", "p"]
     assert restored["products"] == ["n13", "gamma"]
     assert restored["rate_table"] == RATE_TABLE
-    assert restored["mechanisms"] == [{"type": "charge_induced_nonresonant", "l": 1}]
     print("round-trip check: OK, values match exactly")
 
     print("\nRestored data:")

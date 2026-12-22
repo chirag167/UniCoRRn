@@ -1,29 +1,28 @@
 """CLI: convert an X(TAMU) reaction-rate file into a REACLIB-format text
-file, fitting each reaction's mechanisms to REACLIB's 7-parameter form
-per the physically-constrained rules in unicorrn/reaclib_fit.py (Cyburt
-et al. 2010, Table 1) rather than an unconstrained curve fit.
+file. REACLIB stores a fitted formula, not a table, so each reaction's
+rate table is fitted automatically (unicorrn/reaclib_fit.py): one
+physics-constrained non-resonant set, whose form follows from the
+reactants, plus as many resonance-shaped sets (0 to 6) as it takes to get
+within REACLIB's 5% accuracy target. The resonance energies are inferred
+from the table. No fitting input is needed from the user.
 
-Every reaction needs its mechanisms (see csv_to_xml.py's --mechanisms).
-The Q-value is computed from AME2020 masses (unicorrn.qvalue); a reaction
-whose Q can't be computed is skipped with an error. Reactions with more or fewer than 2 reactants aren't
-supported yet (Table 1's formulas are for two-body entrance channels).
+For each reaction the script prints the sets it chose, the inferred
+resonance energies and the largest deviation from the table, and writes
+the same information to <output>.fit.json. Inferred resonance energies
+are fit results, not measurements: some match real resonances, others
+only help the curve follow the data.
 
-Each reaction's fit is checked against REACLIB's own published accuracy
-target: fits worse than 5% relative to the measured table are flagged
-(mirroring REACLIB's own "deviations list" practice) but still written,
-since 5% may simply be unreachable with sparse data -- this is reported,
-not silently hidden or silently accepted.
+    - If no usable fit is within 5%, the best one is written with a
+      DEVIATION warning (exit status 0).
+    - A rate table with fewer than 5 points can't be fitted; the reaction
+      is skipped with an error and the script exits with status 1.
+    - Only 2-reactant reactions are supported; others are skipped.
 
-A reaction whose rate table has no more points than the fit has floated
-coefficients is underdetermined: the fit passes through every point
-exactly (0% residual) whatever it does between and beyond them. It is
-written anyway, with an UNDERDETERMINED warning, and the script then
-exits with status 1 so scripts and CI notice.
-
-Reactant/product names are translated to REACLIB's spelling (case is
-ignored; p/h1 -> p, n/n1 -> n, d/h2 -> d, t/h3 -> t, a/alpha/he4 -> he4,
-element + mass number such as C12 -> c12). A reaction with a name that
-can't be translated is skipped with an error.
+Names are translated to REACLIB's spelling (case is ignored; p/h1 -> p,
+n/n1 -> n, d/h2 -> d, t/h3 -> t, a/alpha/he4 -> he4, element + mass
+number such as C12 -> c12); a reaction with a name that can't be
+translated is skipped. The Q-value is computed from AME2020 masses
+(unicorrn.qvalue).
 
 Usage:
     python xml_to_reaclib.py x_tamu_file.xml -o out.reaclib --validate
@@ -33,25 +32,22 @@ import argparse
 import os
 import sys
 
-import numpy as np
-import xmlcoll.coll as xc
-
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
 from unicorrn.qvalue import compute_q_value
 from unicorrn.reaclib_fit import (
     DEVIATION_THRESHOLD_PCT,
-    _component_log_rate,
-    fit_reaclib,
-    floated_param_count,
-    is_underdetermined,
+    FIT_REPORT_SUFFIX,
+    auto_fit,
+    evaluate_fit,
+    fit_report_entry,
     nuclide_z_a,
     reaclib_chapter,
     strip_photon_products,
     to_reaclib_name,
+    write_fit_report,
 )
-from unicorrn.reaction import read_reaction_item
-
+from unicorrn.reaction import read_collection
 
 def _pad74(line):
     if len(line) > 74:
@@ -62,20 +58,23 @@ def _pad74(line):
 def _e13_6(value):
     """13-character field for a coefficient, e.g. ' 1.943500e+00'."""
     field = f"{value:13.6e}"
-    assert len(field) == 13, f"coefficient field wrong width: {field!r}"
+    if len(field) != 13:
+        raise ValueError(f"coefficient {value!r} doesn't fit REACLIB's 13-character field")
     return field
 
 
 def _e12_5(value):
     """12-character field for the Q-value, e.g. ' 1.94350e+00'."""
     field = f"{value:12.5e}"
-    assert len(field) == 12, f"Q-value field wrong width: {field!r}"
+    if len(field) != 12:
+        raise ValueError(f"Q-value {value!r} doesn't fit REACLIB's 12-character field")
     return field
 
 
-def serialize_reaction(reactants, products, chapter, mechanisms, coeffs_list, q_value_mev, label):
-    """Build the REACLIB-format lines (header + one 3-line set per
-    mechanism) for one reaction. Returns a list of 74-character strings.
+def serialize_reaction(reactants, products, chapter, flags, coeffs_list, q_value_mev, label):
+    """Build the REACLIB-format lines (chapter header + one 3-line entry
+    per set) for one reaction. flags holds each set's 'n' or 'r'.
+    Returns a list of 74-character strings.
     """
     tokens = list(reactants) + list(products)
     if len(tokens) > 6:
@@ -88,15 +87,14 @@ def serialize_reaction(reactants, products, chapter, mechanisms, coeffs_list, q_
 
     lines = [_pad74(str(chapter)), _pad74(""), _pad74("")]
 
-    for mechanism, coeffs in zip(mechanisms, coeffs_list):
-        resonance_flag = "r" if mechanism["type"] == "narrow_resonant" else " "
+    for flag, coeffs in zip(flags, coeffs_list):
         reverse_flag = " "
         line1 = (
             " " * 5
             + nuclide_field
             + " " * 8
             + label.ljust(4)[:4]
-            + resonance_flag
+            + flag
             + reverse_flag
             + " " * 3
             + _e12_5(q_value_mev)
@@ -108,87 +106,89 @@ def serialize_reaction(reactants, products, chapter, mechanisms, coeffs_list, q_
     return lines
 
 
+def describe_fit(name, fit):
+    """Print one reaction's fit summary to stderr."""
+    n_res = len(fit["resonance_energies_mev"])
+    kind = fit["nonresonant_kind"].replace("_", "-")
+    if fit["neutron_l"] is not None:
+        kind += f", l = {fit['neutron_l']}"
+    print(
+        f"{name}: 1 non-resonant set ({kind}) + {n_res} resonance set(s), "
+        f"{fit['n_coefficients']} fitted coefficients for {fit['n_points']} points, "
+        f"max deviation {fit['max_dev_pct']:.3g}%",
+        file=sys.stderr,
+    )
+    if n_res:
+        energies = ", ".join(f"{e:.3f}" for e in fit["resonance_energies_mev"])
+        print(
+            f"  inferred resonance energies (MeV): {energies} "
+            "-- fit results, not measurements",
+            file=sys.stderr,
+        )
+    if not fit["reached_target"]:
+        print(
+            f"  DEVIATION: {name} misses REACLIB's {DEVIATION_THRESHOLD_PCT}% fit-accuracy "
+            "target -- written anyway, but treat this fit as unreliable",
+            file=sys.stderr,
+        )
+
+
 def convert(x_tamu_file, output_file, label="tamu"):
-    collection = xc.Collection()
-    collection.update_from_xml(x_tamu_file)
-
+    """Returns (n_written, n_failed, fits), where fits maps each written
+    reaction's name to (reactants, products, fit)."""
     all_lines = []
-    n_written = 0
+    fits = {}
     n_failed = 0
-    n_underdetermined = 0
 
-    for name, item in collection.get().items():
-        reaction = read_reaction_item(item)
-
+    for reaction in read_collection(x_tamu_file):
+        name = reaction["name"]
         try:
             reactants = [to_reaclib_name(r) for r in reaction["reactants"]]
             products = [to_reaclib_name(p) for p in strip_photon_products(reaction["products"])]
-
-            if not reaction["mechanisms"]:
-                raise ValueError("no mechanisms declared (required for REACLIB conversion)")
             q_value_mev = compute_q_value(reactants, products)
-
             chapter = reaclib_chapter(reactants, products)
-            fit = fit_reaclib(reaction["rate_table"], reaction["mechanisms"], reactants)
-
-            max_dev_pct = np.max(np.abs(fit["rel_resid"])) * 100
-            print(f"{name}: chapter {chapter}, max |rel resid| = {max_dev_pct:.3f}%", file=sys.stderr)
-            if max_dev_pct > DEVIATION_THRESHOLD_PCT:
-                print(
-                    f"  DEVIATION: {name} exceeds REACLIB's {DEVIATION_THRESHOLD_PCT}% "
-                    "fit-accuracy target -- written anyway, but treat this fit as unreliable",
-                    file=sys.stderr,
-                )
-
-            n_points = len(reaction["rate_table"])
-            underdetermined = is_underdetermined(n_points, reaction["mechanisms"])
-            if underdetermined:
-                n_params = floated_param_count(reaction["mechanisms"])
-                print(
-                    f"  UNDERDETERMINED: {name} has {n_points} rate point(s) but the fit "
-                    f"floats {n_params} coefficient(s) -- the fit can pass through every "
-                    "point exactly, so its residual says nothing about its quality. "
-                    "Written anyway; add rate points or fix more coefficients "
-                    "(e.g. s0) before trusting it",
-                    file=sys.stderr,
-                )
-
-            all_lines.extend(
-                serialize_reaction(
-                    reactants, products, chapter,
-                    reaction["mechanisms"], fit["coeffs"], q_value_mev, label,
-                )
+            fit = auto_fit(reaction["rate_table"], reactants)
+            lines = serialize_reaction(
+                reactants, products, chapter, fit["flags"], fit["coeffs"], q_value_mev, label,
             )
-            n_written += 1
-            if underdetermined:
-                n_underdetermined += 1
         except ValueError as exc:
             print(f"error: skipping {name}: {exc}", file=sys.stderr)
             n_failed += 1
+            continue
+
+        describe_fit(name, fit)
+        all_lines.extend(lines)
+        fits[name] = (reactants, products, fit)
 
     with open(output_file, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(all_lines) + "\n")
+        handle.write("\n".join(all_lines) + "\n" if all_lines else "")
 
-    notes = []
-    if n_failed:
-        notes.append(f"{n_failed} skipped")
-    if n_underdetermined:
-        notes.append(f"{n_underdetermined} underdetermined")
-    print(f"wrote {n_written} reaction(s) to {output_file}" + (f" ({', '.join(notes)})" if notes else ""))
-    return n_written, n_failed, n_underdetermined
+    report_file = output_file + FIT_REPORT_SUFFIX
+    write_fit_report(
+        report_file,
+        {name: fit_report_entry(fit, r, p) for name, (r, p, fit) in fits.items()},
+    )
+
+    print(
+        f"wrote {len(fits)} reaction(s) to {output_file}"
+        + (f" ({n_failed} skipped)" if n_failed else "")
+        + f"; fit report in {report_file}"
+    )
+    return len(fits), n_failed, fits
 
 
-def validate(x_tamu_file, output_file):
+def validate(output_file, fits):
     """Read the written file back with pynucastro's real ReacLibLibrary
     reader and cross-check its evaluated rate against our own in-memory
-    fit at each reaction's own T9 grid -- this checks the ASCII
-    serialization round-trips correctly, not the fit quality (already
-    reported by `convert`).
+    fit at the lowest, middle and highest T9 of each reaction's table --
+    this checks the ASCII serialization round-trips correctly, not the
+    fit quality (already reported by `convert`).
     """
     import pynucastro as pyna
 
-    collection = xc.Collection()
-    collection.update_from_xml(x_tamu_file)
+    if not fits:
+        print("nothing to validate (no reactions written)")
+        return True
 
     lib = pyna.ReacLibLibrary(libfile=os.path.abspath(output_file))
     rates_by_za = {
@@ -198,42 +198,29 @@ def validate(x_tamu_file, output_file):
     print(f"pynucastro read back {len(rates_by_za)} reaction(s)")
 
     all_ok = True
-    for name, item in collection.get().items():
-        reaction = read_reaction_item(item)
-        if not reaction["mechanisms"]:
-            continue
-        try:
-            reactants = [to_reaclib_name(r) for r in reaction["reactants"]]
-            products = [to_reaclib_name(p) for p in strip_photon_products(reaction["products"])]
-            fit = fit_reaclib(reaction["rate_table"], reaction["mechanisms"], reactants)
-        except ValueError:
-            continue
-
-        key = tuple(sorted(
-            nuclide_z_a(x) for x in reactants + products
-        ))
+    for name, (reactants, products, fit) in fits.items():
+        key = tuple(sorted(nuclide_z_a(x) for x in reactants + products))
         if key not in rates_by_za:
             print(f"  {name}: NOT FOUND in read-back file", file=sys.stderr)
             all_ok = False
             continue
         pynucastro_rate = rates_by_za[key]
 
-        for t9, *_ in reaction["rate_table"][:1] or [(1.0,)]:
-            our_value = np.exp(
-                np.logaddexp.reduce([_component_log_rate(np.array([t9]), c)[0] for c in fit["coeffs"]])
-            )
+        t9_table = fit["t9"]
+        for t9 in sorted({t9_table[0], t9_table[len(t9_table) // 2], t9_table[-1]}):
+            our_value = float(evaluate_fit(t9, fit["coeffs"])[0])
             their_value = pynucastro_rate.eval(t9 * 1.0e9)
             rel_diff = abs(their_value / our_value - 1.0)
             status = "OK" if rel_diff < 1e-4 else "MISMATCH"
             if status != "OK":
                 all_ok = False
-            print(f"  {name} @ t9={t9}: ours={our_value:.6e} pynucastro={their_value:.6e} [{status}]")
+            print(f"  {name} @ t9={t9:g}: ours={our_value:.6e} pynucastro={their_value:.6e} [{status}]")
 
     return all_ok
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("x_tamu_file", help="input X(TAMU) XML file")
     parser.add_argument("-o", "--output", required=True, help="output REACLIB-format text file")
     parser.add_argument("--label", default="tamu", help="4-character REACLIB set label (default: tamu)")
@@ -246,15 +233,15 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    _, n_failed, n_underdetermined = convert(args.x_tamu_file, args.output, label=args.label)
+    _, n_failed, fits = convert(args.x_tamu_file, args.output, label=args.label)
 
     if args.validate:
-        ok = validate(args.x_tamu_file, args.output)
+        ok = validate(args.output, fits)
         print("validation: OK" if ok else "validation: FAILED")
         if not ok:
             sys.exit(1)
 
-    if n_failed or n_underdetermined:
+    if n_failed:
         sys.exit(1)
 
 

@@ -32,12 +32,11 @@ import os
 import sys
 
 import wnutils.xml as wx
-import xmlcoll.coll as xc
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
 from unicorrn.qvalue import MASS_SOURCE, compute_q_value
-from unicorrn.reaction import read_reaction_item
+from unicorrn.reaction import read_collection
 
 NAME_ALIASES = {
     "p": "h1",
@@ -108,13 +107,10 @@ def build_webnucleo_reaction(reaction_dict):
 
 
 def convert(x_tamu_file, output_file, do_validate=False):
-    collection = xc.Collection()
-    collection.update_from_xml(x_tamu_file)
-
     reactions = {}
     n_failed = 0
-    for name, item in collection.get().items():
-        reaction_dict = read_reaction_item(item)
+    for reaction_dict in read_collection(x_tamu_file):
+        name = reaction_dict["name"]
         try:
             reactions[name] = build_webnucleo_reaction(reaction_dict)
         except ValueError as exc:

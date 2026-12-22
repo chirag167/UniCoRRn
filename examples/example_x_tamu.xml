@@ -1,7 +1,7 @@
 <collection>
   <properties>
     <property name="format">X</property>
-    <property name="format_version">0.1</property>
+    <property name="format_version">0.2</property>
     <property name="lab">TAMU</property>
   </properties>
   <items>
@@ -40,8 +40,6 @@
         <property name="rate" tag1="value" tag2="005">3.3</property>
         <property name="rate" tag1="sigma_low" tag2="005">3.0</property>
         <property name="rate" tag1="sigma_high" tag2="005">3.6</property>
-        <property name="mechanism" tag1="type" tag2="000">charge_induced_nonresonant</property>
-        <property name="mechanism" tag1="l" tag2="000">1</property>
       </properties>
     </item>
   </items>

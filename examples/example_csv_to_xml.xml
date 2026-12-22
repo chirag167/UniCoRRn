@@ -1,7 +1,7 @@
 <collection>
   <properties>
     <property name="format">X</property>
-    <property name="format_version">0.1</property>
+    <property name="format_version">0.2</property>
     <property name="lab">TAMU</property>
   </properties>
   <items>
@@ -17,33 +17,125 @@
         <property name="date">2026-09-03</property>
         <property name="status">placeholder</property>
         <property name="rate" tag1="t9" tag2="000">0.01</property>
-        <property name="rate" tag1="value" tag2="000">1.2e-22</property>
-        <property name="rate" tag1="sigma_low" tag2="000">1e-22</property>
-        <property name="rate" tag1="sigma_high" tag2="000">1.5e-22</property>
-        <property name="rate" tag1="t9" tag2="001">0.1</property>
-        <property name="rate" tag1="value" tag2="001">3.4e-11</property>
-        <property name="rate" tag1="sigma_low" tag2="001">3e-11</property>
-        <property name="rate" tag1="sigma_high" tag2="001">3.9e-11</property>
-        <property name="rate" tag1="t9" tag2="002">0.5</property>
-        <property name="rate" tag1="value" tag2="002">2.1e-05</property>
-        <property name="rate" tag1="sigma_low" tag2="002">1.9e-05</property>
-        <property name="rate" tag1="sigma_high" tag2="002">2.3e-05</property>
-        <property name="rate" tag1="t9" tag2="003">1.0</property>
-        <property name="rate" tag1="value" tag2="003">0.0045</property>
-        <property name="rate" tag1="sigma_low" tag2="003">0.0041</property>
-        <property name="rate" tag1="sigma_high" tag2="003">0.0049</property>
-        <property name="rate" tag1="t9" tag2="004">2.0</property>
-        <property name="rate" tag1="value" tag2="004">0.18</property>
-        <property name="rate" tag1="sigma_low" tag2="004">0.16</property>
-        <property name="rate" tag1="sigma_high" tag2="004">0.2</property>
-        <property name="rate" tag1="t9" tag2="005">5.0</property>
-        <property name="rate" tag1="value" tag2="005">3.3</property>
-        <property name="rate" tag1="sigma_low" tag2="005">3.0</property>
-        <property name="rate" tag1="sigma_high" tag2="005">3.6</property>
-        <property name="mechanism" tag1="type" tag2="000">narrow_resonant</property>
-        <property name="mechanism" tag1="er" tag2="000">2.42</property>
-        <property name="mechanism" tag1="type" tag2="001">charge_induced_nonresonant</property>
-        <property name="mechanism" tag1="l" tag2="001">1</property>
+        <property name="rate" tag1="value" tag2="000">1.102e-19</property>
+        <property name="rate" tag1="sigma_low" tag2="000">9.195e-20</property>
+        <property name="rate" tag1="sigma_high" tag2="000">1.322e-19</property>
+        <property name="rate" tag1="t9" tag2="001">0.015</property>
+        <property name="rate" tag1="value" tag2="001">2.432e-16</property>
+        <property name="rate" tag1="sigma_low" tag2="001">2.029e-16</property>
+        <property name="rate" tag1="sigma_high" tag2="001">2.915e-16</property>
+        <property name="rate" tag1="t9" tag2="002">0.02</property>
+        <property name="rate" tag1="value" tag2="002">3.065e-14</property>
+        <property name="rate" tag1="sigma_low" tag2="002">2.558e-14</property>
+        <property name="rate" tag1="sigma_high" tag2="002">3.672e-14</property>
+        <property name="rate" tag1="t9" tag2="003">0.03</property>
+        <property name="rate" tag1="value" tag2="003">1.28e-11</property>
+        <property name="rate" tag1="sigma_low" tag2="003">1.069e-11</property>
+        <property name="rate" tag1="sigma_high" tag2="003">1.532e-11</property>
+        <property name="rate" tag1="t9" tag2="004">0.04</property>
+        <property name="rate" tag1="value" tag2="004">5.623e-10</property>
+        <property name="rate" tag1="sigma_low" tag2="004">4.701e-10</property>
+        <property name="rate" tag1="sigma_high" tag2="004">6.726e-10</property>
+        <property name="rate" tag1="t9" tag2="005">0.05</property>
+        <property name="rate" tag1="value" tag2="005">8.174e-09</property>
+        <property name="rate" tag1="sigma_low" tag2="005">6.839e-09</property>
+        <property name="rate" tag1="sigma_high" tag2="005">9.769e-09</property>
+        <property name="rate" tag1="t9" tag2="006">0.06</property>
+        <property name="rate" tag1="value" tag2="006">6.236e-08</property>
+        <property name="rate" tag1="sigma_low" tag2="006">5.221e-08</property>
+        <property name="rate" tag1="sigma_high" tag2="006">7.448e-08</property>
+        <property name="rate" tag1="t9" tag2="007">0.08</property>
+        <property name="rate" tag1="value" tag2="007">1.184e-06</property>
+        <property name="rate" tag1="sigma_low" tag2="007">9.925e-07</property>
+        <property name="rate" tag1="sigma_high" tag2="007">1.412e-06</property>
+        <property name="rate" tag1="t9" tag2="008">0.1</property>
+        <property name="rate" tag1="value" tag2="008">9.452e-06</property>
+        <property name="rate" tag1="sigma_low" tag2="008">7.937e-06</property>
+        <property name="rate" tag1="sigma_high" tag2="008">1.126e-05</property>
+        <property name="rate" tag1="t9" tag2="009">0.12</property>
+        <property name="rate" tag1="value" tag2="009">4.561e-05</property>
+        <property name="rate" tag1="sigma_low" tag2="009">3.835e-05</property>
+        <property name="rate" tag1="sigma_high" tag2="009">5.424e-05</property>
+        <property name="rate" tag1="t9" tag2="010">0.15</property>
+        <property name="rate" tag1="value" tag2="010">0.0002718</property>
+        <property name="rate" tag1="sigma_low" tag2="010">0.000229</property>
+        <property name="rate" tag1="sigma_high" tag2="010">0.0003227</property>
+        <property name="rate" tag1="t9" tag2="011">0.2</property>
+        <property name="rate" tag1="value" tag2="011">0.002197</property>
+        <property name="rate" tag1="sigma_low" tag2="011">0.001856</property>
+        <property name="rate" tag1="sigma_high" tag2="011">0.002599</property>
+        <property name="rate" tag1="t9" tag2="012">0.25</property>
+        <property name="rate" tag1="value" tag2="012">0.009741</property>
+        <property name="rate" tag1="sigma_low" tag2="012">0.008255</property>
+        <property name="rate" tag1="sigma_high" tag2="012">0.01149</property>
+        <property name="rate" tag1="t9" tag2="013">0.3</property>
+        <property name="rate" tag1="value" tag2="013">0.03315</property>
+        <property name="rate" tag1="sigma_low" tag2="013">0.02817</property>
+        <property name="rate" tag1="sigma_high" tag2="013">0.03901</property>
+        <property name="rate" tag1="t9" tag2="014">0.4</property>
+        <property name="rate" tag1="value" tag2="014">0.3052</property>
+        <property name="rate" tag1="sigma_low" tag2="014">0.2605</property>
+        <property name="rate" tag1="sigma_high" tag2="014">0.3575</property>
+        <property name="rate" tag1="t9" tag2="015">0.5</property>
+        <property name="rate" tag1="value" tag2="015">1.77</property>
+        <property name="rate" tag1="sigma_low" tag2="015">1.517</property>
+        <property name="rate" tag1="sigma_high" tag2="015">2.065</property>
+        <property name="rate" tag1="t9" tag2="016">0.6</property>
+        <property name="rate" tag1="value" tag2="016">6.167</property>
+        <property name="rate" tag1="sigma_low" tag2="016">5.305</property>
+        <property name="rate" tag1="sigma_high" tag2="016">7.17</property>
+        <property name="rate" tag1="t9" tag2="017">0.7</property>
+        <property name="rate" tag1="value" tag2="017">15.02</property>
+        <property name="rate" tag1="sigma_low" tag2="017">12.97</property>
+        <property name="rate" tag1="sigma_high" tag2="017">17.41</property>
+        <property name="rate" tag1="t9" tag2="018">0.8</property>
+        <property name="rate" tag1="value" tag2="018">28.9</property>
+        <property name="rate" tag1="sigma_low" tag2="018">25.01</property>
+        <property name="rate" tag1="sigma_high" tag2="018">33.39</property>
+        <property name="rate" tag1="t9" tag2="019">1.0</property>
+        <property name="rate" tag1="value" tag2="019">69.56</property>
+        <property name="rate" tag1="sigma_low" tag2="019">60.48</property>
+        <property name="rate" tag1="sigma_high" tag2="019">79.99</property>
+        <property name="rate" tag1="t9" tag2="020">1.25</property>
+        <property name="rate" tag1="value" tag2="020">133.8</property>
+        <property name="rate" tag1="sigma_low" tag2="020">116.9</property>
+        <property name="rate" tag1="sigma_high" tag2="020">153.1</property>
+        <property name="rate" tag1="t9" tag2="021">1.5</property>
+        <property name="rate" tag1="value" tag2="021">200.0</property>
+        <property name="rate" tag1="sigma_low" tag2="021">175.4</property>
+        <property name="rate" tag1="sigma_high" tag2="021">227.9</property>
+        <property name="rate" tag1="t9" tag2="022">2.0</property>
+        <property name="rate" tag1="value" tag2="022">315.5</property>
+        <property name="rate" tag1="sigma_low" tag2="022">278.4</property>
+        <property name="rate" tag1="sigma_high" tag2="022">357.6</property>
+        <property name="rate" tag1="t9" tag2="023">2.5</property>
+        <property name="rate" tag1="value" tag2="023">406.6</property>
+        <property name="rate" tag1="sigma_low" tag2="023">360.3</property>
+        <property name="rate" tag1="sigma_high" tag2="023">458.8</property>
+        <property name="rate" tag1="t9" tag2="024">3.0</property>
+        <property name="rate" tag1="value" tag2="024">483.3</property>
+        <property name="rate" tag1="sigma_low" tag2="024">429.6</property>
+        <property name="rate" tag1="sigma_high" tag2="024">543.7</property>
+        <property name="rate" tag1="t9" tag2="025">4.0</property>
+        <property name="rate" tag1="value" tag2="025">626.2</property>
+        <property name="rate" tag1="sigma_low" tag2="025">559.1</property>
+        <property name="rate" tag1="sigma_high" tag2="025">701.4</property>
+        <property name="rate" tag1="t9" tag2="026">5.0</property>
+        <property name="rate" tag1="value" tag2="026">780.1</property>
+        <property name="rate" tag1="sigma_low" tag2="026">698.6</property>
+        <property name="rate" tag1="sigma_high" tag2="026">871.1</property>
+        <property name="rate" tag1="t9" tag2="027">6.0</property>
+        <property name="rate" tag1="value" tag2="027">954.3</property>
+        <property name="rate" tag1="sigma_low" tag2="027">856.4</property>
+        <property name="rate" tag1="sigma_high" tag2="027">1063.0</property>
+        <property name="rate" tag1="t9" tag2="028">8.0</property>
+        <property name="rate" tag1="value" tag2="028">1364.0</property>
+        <property name="rate" tag1="sigma_low" tag2="028">1228.0</property>
+        <property name="rate" tag1="sigma_high" tag2="028">1516.0</property>
+        <property name="rate" tag1="t9" tag2="029">10.0</property>
+        <property name="rate" tag1="value" tag2="029">1842.0</property>
+        <property name="rate" tag1="sigma_low" tag2="029">1661.0</property>
+        <property name="rate" tag1="sigma_high" tag2="029">2043.0</property>
       </properties>
     </item>
   </items>

@@ -17,47 +17,32 @@ than stored as native XML lists:
     ('rate', 'value', '000')     -> 1.2e-22
     ('rate', 'sigma_low', '000') -> 1.0e-22
     ('rate', 'sigma_high', '000')-> 1.5e-22
-    ('mechanism', 'type', '000') -> 'narrow_resonant'
-    ('mechanism', 'er', '000')   -> 0.183
 
-Row index is zero-padded (3 digits) so table rows/mechanisms sort correctly
-as strings.
+Row index is zero-padded (3 digits) so table rows sort correctly as
+strings.
 
-A reaction's true rate can be the sum of several physically distinct
-mechanisms (e.g. a non-resonant background plus one or more narrow
-resonances) contributing simultaneously at every T9 -- not different
-mechanisms for different T9 ranges. `mechanisms` is therefore a list, one
-entry per physical component, each requiring different fields:
+X holds only what the user provides: the rate table, the reaction, and
+provenance. Nothing a converter can work out is stored:
+    - no Q-value: every converter computes it from AME2020 masses
+      (unicorrn.qvalue);
+    - no fitting input: the REACLIB fit is built automatically from the
+      table and the reactants (unicorrn.reaclib_fit).
 
-    charge_induced_nonresonant: l (optional, default 0), s0 (optional)
-    neutron_induced_nonresonant: l (optional, default 0)
-    narrow_resonant: er (required, MeV)
-
-There is no Q-value property: every converter computes Q itself from
-AME2020 masses (see unicorrn.qvalue).
+X files written by earlier versions carried ('mechanism', field, index)
+properties describing the fit's components. They are no longer used:
+read_reaction_item ignores them and reports that it did so.
 """
 
 import xmlcoll.coll as xc
 
 FORMAT_NAME = "X"
-FORMAT_VERSION = "0.1"
+FORMAT_VERSION = "0.2"
 
 _ROW_WIDTH = 3
 
-MECHANISM_TYPES = frozenset({
-    "charge_induced_nonresonant",
-    "neutron_induced_nonresonant",
-    "narrow_resonant",
-})
-
 STARLIB_FLAGS = frozenset({"v", "w", "g"})
 
-_MECHANISM_FIELD_CASTS = {
-    "type": str,
-    "l": int,
-    "er": float,
-    "s0": float,
-}
+_LEGACY_PREFIXES = frozenset({"mechanism"})
 
 
 def build_reaction_item(
@@ -65,7 +50,6 @@ def build_reaction_item(
     reactants,
     products,
     rate_table,
-    mechanisms,
     source=None,
     evaluator=None,
     date=None,
@@ -80,9 +64,6 @@ def build_reaction_item(
         products: ordered list of product names, e.g. ["n13", "gamma"].
         rate_table: list of (t9, rate, sigma_low, sigma_high) rows.
             sigma_low/sigma_high may be None if not available.
-        mechanisms: list of dicts, one per physical component contributing
-            to the total rate, each with a "type" key (one of
-            MECHANISM_TYPES) plus that type's fields (see module docstring).
         source, evaluator, date, status: optional metadata.
         starlib_flag: optional STARLIB interaction flag, one of
             STARLIB_FLAGS ('v' reverse/detailed balance, 'w' weak,
@@ -123,25 +104,6 @@ def build_reaction_item(
         if sigma_high is not None:
             props[("rate", "sigma_high", idx)] = sigma_high
 
-    for i, mechanism in enumerate(mechanisms):
-        mech_type = mechanism.get("type")
-        if mech_type not in MECHANISM_TYPES:
-            raise ValueError(
-                f"mechanism {i}: type must be one of {sorted(MECHANISM_TYPES)}, "
-                f"got {mech_type!r}"
-            )
-        if mech_type == "narrow_resonant" and "er" not in mechanism:
-            raise ValueError(
-                f"mechanism {i}: narrow_resonant requires 'er' (resonance "
-                "energy in MeV) -- it cannot be defaulted or derived from "
-                "the rate table"
-            )
-        idx = str(i).zfill(_ROW_WIDTH)
-        for field, value in mechanism.items():
-            if field not in _MECHANISM_FIELD_CASTS:
-                raise ValueError(f"mechanism {i}: unknown field {field!r}")
-            props[("mechanism", field, idx)] = value
-
     item.update_properties(props)
     return item
 
@@ -150,11 +112,12 @@ def read_reaction_item(item):
     """Parse an Item built by build_reaction_item back into plain Python data.
 
     Returns:
-        dict with keys: name, reactants, products, rate_table, mechanisms,
-        meta. rate_table is a list of (t9, rate, sigma_low, sigma_high)
-        float tuples, sorted by row index; sigma entries are None if
-        absent. mechanisms is a list of dicts, one per physical component,
-        sorted in the order they were written.
+        dict with keys: name, reactants, products, rate_table, meta,
+        ignored_legacy. rate_table is a list of (t9, rate, sigma_low,
+        sigma_high) float tuples, sorted by row index; sigma entries are
+        None if absent. ignored_legacy is True if the item carried
+        properties from an earlier X version (mechanism entries) that
+        were skipped.
 
     Raises:
         ValueError: if a property has a tuple key with an unrecognized
@@ -163,7 +126,8 @@ def read_reaction_item(item):
     """
     props = item.get_properties()
 
-    reactants, products, meta, rows, mechs = {}, {}, {}, {}, {}
+    reactants, products, meta, rows = {}, {}, {}, {}
+    ignored_legacy = False
 
     for key, value in props.items():
         if isinstance(key, tuple) and key[0] == "reactant":
@@ -173,9 +137,8 @@ def read_reaction_item(item):
         elif isinstance(key, tuple) and key[0] == "rate":
             field, idx = key[1], int(key[2])
             rows.setdefault(idx, {})[field] = value
-        elif isinstance(key, tuple) and key[0] == "mechanism":
-            field, idx = key[1], int(key[2])
-            mechs.setdefault(idx, {})[field] = value
+        elif isinstance(key, tuple) and key[0] in _LEGACY_PREFIXES:
+            ignored_legacy = True
         elif not isinstance(key, tuple):
             meta[key] = value
         else:
@@ -191,19 +154,31 @@ def read_reaction_item(item):
         for idx in sorted(rows)
     ]
 
-    mechanisms = [
-        {
-            field: _MECHANISM_FIELD_CASTS[field](value)
-            for field, value in mechs[idx].items()
-        }
-        for idx in sorted(mechs)
-    ]
-
     return {
         "name": item.get_name(),
         "reactants": [reactants[i] for i in sorted(reactants)],
         "products": [products[i] for i in sorted(products)],
         "rate_table": rate_table,
-        "mechanisms": mechanisms,
         "meta": meta,
+        "ignored_legacy": ignored_legacy,
     }
+
+
+def read_collection(path):
+    """Read every reaction in an X file. Returns a list of reaction dicts
+    (see read_reaction_item) in file order, and prints one note to stderr
+    if entries from an earlier X version were ignored.
+    """
+    import sys
+
+    collection = xc.Collection()
+    collection.update_from_xml(path)
+    reactions = [read_reaction_item(item) for item in collection.get().values()]
+    n_legacy = sum(1 for r in reactions if r["ignored_legacy"])
+    if n_legacy:
+        print(
+            f"note: {path}: ignored mechanism entries in {n_legacy} reaction(s); "
+            "they are no longer used (the REACLIB fit is built automatically)",
+            file=sys.stderr,
+        )
+    return reactions
